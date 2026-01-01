@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>EasyTag Pro 🚗</title>
+
+    <!-- Configuración PWA / Pantalla Completa -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="EasyTag Pro">
+    <link rel="manifest" href='data:application/manifest+json;charset=utf-8,{"name":"EasyTag Pro","short_name":"EasyTag","display":"standalone","start_url":".","theme_color":"#0d6efd","background_color":"#f8f9fa"}'>
+    <meta name="theme-color" content="#0d6efd">
+
+    <!-- Bootstrap & Iconos -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
+    
+    <style>
+        body { 
+            background-color: #f8f9fa; 
+            font-family: 'Segoe UI', sans-serif; 
+            touch-action: manipulation;
+            overscroll-behavior-y: none;
+            -webkit-user-select: none;
+            user-select: none;
+            padding-bottom: 80px; 
+        }
+        
+        .total-card { 
+            background: linear-gradient(135deg, #0d6efd, #0043a8); 
+            color: white; 
+            padding: 25px; 
+            border-radius: 15px; 
+            text-align: center; 
+            box-shadow: 0 4px 15px rgba(13, 110, 253, 0.3);
+            margin-bottom: 20px;
+            padding-top: env(safe-area-inset-top, 25px);
+        }
+
+        .btn-peaje { 
+            height: 65px; 
+            font-size: 1.2rem; 
+            font-weight: 700; 
+            border-radius: 12px; 
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+            transition: transform 0.1s; 
+        }
+        .btn-peaje:active { transform: scale(0.95); }
+
+        .history-container { 
+            background: white; 
+            border-radius: 15px; 
+            padding: 10px; 
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        /* Estilo para tarjetas de estadísticas */
+        .stat-card {
+            background: white;
+            border-radius: 10px;
+            padding: 15px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+            text-align: center;
+            border-left: 5px solid #0d6efd;
+        }
+        .stat-label { font-size: 0.8rem; color: #6c757d; text-transform: uppercase; letter-spacing: 1px; }
+        .stat-value { font-size: 1.4rem; font-weight: bold; color: #212529; }
+        
+        input { -webkit-user-select: text !important; user-select: text !important; }
+    </style>
+</head>
+<body>
+
+<div class="container py-3" style="max-width: 600px;">
+
+    <!-- Encabezado -->
+    <div class="d-flex justify-content-between align-items-center mb-2 px-2 pt-2">
+        <small class="text-muted fw-bold">EasyTag Pro v4.0</small>
+        <button class="btn btn-sm btn-outline-primary rounded-pill" onclick="abrirReportes()">
+            <i class="bi bi-bar-chart-fill"></i> Estadísticas
+        </button>
+    </div>
+
+    <!-- Caja del Total Diario -->
+    <div class="total-card">
+        <h6 class="text-uppercase opacity-75">Turno Actual</h6>
+        <h1 class="display-3 fw-bold mb-0" id="displayTotal">$0</h1>
+        <small id="contadorItems">0 pórticos pasados hoy</small>
+    </div>
+
+    <!-- Botones Rápidos -->
+    <div class="row g-2 mb-3">
+        <div class="col-6"><button class="btn btn-light border btn-peaje w-100 text-primary" onclick="agregarGasto(300)">+$300</button></div>
+        <div class="col-6"><button class="btn btn-light border btn-peaje w-100 text-primary" onclick="agregarGasto(600)">+$600</button></div>
+        <div class="col-6"><button class="btn btn-light border btn-peaje w-100 text-primary" onclick="agregarGasto(1200)">+$1.200</button></div>
+        <div class="col-6"><button class="btn btn-light border btn-peaje w-100 text-danger" onclick="agregarGasto(2400)">+$2.400</button></div>
+    </div>
+
+    <!-- Entrada Manual -->
+    <div class="input-group mb-4 shadow-sm">
+        <input type="number" id="manualInput" class="form-control form-control-lg" placeholder="Otro valor">
+        <button class="btn btn-primary px-4" type="button" onclick="agregarManual()"><i class="bi bi-plus-lg"></i></button>
+    </div>
+
+    <!-- Botones de Gestión -->
+    <div class="d-grid gap-2 mb-4">
+        <button class="btn btn-success" onclick="enviarWhatsApp()"><i class="bi bi-whatsapp"></i> Reporte Turno (WhatsApp)</button>
+        <button class="btn btn-outline-dark" onclick="cerrarTurno()"><i class="bi bi-archive"></i> Cerrar Turno y Archivar</button>
+    </div>
+
+    <!-- Historial Diario -->
+    <h6 class="ms-2 text-muted">Movimientos de hoy</h6>
+    <div class="history-container">
+        <ul id="listaHistorial" class="list-group list-group-flush"></ul>
+    </div>
+
+</div>
+
+<!-- MODAL DE ESTADÍSTICAS -->
+<div class="modal fade" id="modalReportes" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content" style="background-color: #f8f9fa;">
+            <div class="modal-header border-0">
+                <h5 class="modal-title fw-bold"><i class="bi bi-wallet2"></i> Mis Finanzas TAG</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                
+                <!-- Resumen Cards -->
+                <div class="row g-3 mb-4">
+                    <div class="col-6">
+                        <div class="stat-card">
+                            <div class="stat-label">Esta Semana</div>
+                            <div class="stat-value" id="statSemana">$0</div>
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div class="stat-card" style="border-color: #198754;">
+                            <div class="stat-label">Este Mes</div>
+                            <div class="stat-value text-success" id="statMes">$0</div>
+                        </div>
+                    </div>
+                    <div class="col-12">
+                        <div class="stat-card" style="border-color: #fd7e14;">
+                            <div class="stat-label">Acumulado Anual</div>
+                            <div class="stat-value" id="statAnio">$0</div>
+                        </div>
+                    </div>
+                </div>
+
+                <h6 class="text-muted ms-1">Últimos 10 Turnos Cerrados</h6>
+                <ul class="list-group shadow-sm" id="listaArchivos">
+                    <!-- Se llena con JS -->
+                </ul>
+                
+                <hr>
+                <button class="btn btn-danger btn-sm w-100" onclick="borrarTodoDefinitivo()">🗑️ Borrar Historial Completo (Reset de Fábrica)</button>
+
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Bootstrap Bundle (JS) -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+<script>
+    // --- VARIABLES Y CONFIGURACIÓN ---
+    let totalAcumulado = 0;
+    let historial = [];
+    let archivoHistorico = []; // Aquí se guarda la data permanente
+
+    // 1. INICIO: Cargar datos actuales y archivo histórico
+    window.onload = function() {
+        // Cargar turno actual
+        if(localStorage.getItem('easyTag_total')) {
+            totalAcumulado = parseInt(localStorage.getItem('easyTag_total'));
+        }
+        if(localStorage.getItem('easyTag_historial')) {
+            historial = JSON.parse(localStorage.getItem('easyTag_historial'));
+        }
+        
+        // Cargar archivo histórico (Base de datos local)
+        if(localStorage.getItem('easyTag_archivo')) {
+            archivoHistorico = JSON.parse(localStorage.getItem('easyTag_archivo'));
+        }
+
+        actualizarPantalla();
+    };
+
+    // 2. AGREGAR GASTO
+    function agregarGasto(valor) {
+        totalAcumulado += valor;
+        const ahora = new Date();
+        const horaTexto = ahora.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+        
+        historial.unshift({
+            id: Date.now(),
+            hora: horaTexto,
+            monto: valor
+        });
+
+        guardarSesion();
+        actualizarPantalla();
+    }
+
+    function agregarManual() {
+        const input = document.getElementById('manualInput');
+        const valor = parseInt(input.value);
+        if (valor > 0) {
+            agregarGasto(valor);
+            input.value = '';
+        }
+    }
+
+    // 3. PERSISTENCIA TEMPORAL (Turno actual)
+    function guardarSesion() {
+        localStorage.setItem('easyTag_total', totalAcumulado);
+        localStorage.setItem('easyTag_historial', JSON.stringify(historial));
+    }
+
+    // 4. CERRAR TURNO Y ARCHIVAR (El cerebro de la V4.0)
+    function cerrarTurno() {
+        if(totalAcumulado === 0) {
+            alert("No hay nada que archivar. El turno está en $0.");
+            return;
+        }
+
+        if(confirm(`¿Cerrar turno con gasto de $${totalAcumulado.toLocaleString('es-CL')}?\nSe guardará en el historial y el contador volverá a $0.`)) {
+            
+            // Crear registro de archivo
+            const registroTurno = {
+                id: Date.now(), // Timestamp único
+                fecha: new Date().toISOString(), // Fecha ISO para cálculos (2023-10-25T...)
+                fechaLegible: new Date().toLocaleDateString(),
+                horaCierre: new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}),
+                total: totalAcumulado,
+                items: historial.length
+            };
+
+            // Guardar en el Array Histórico
+            archivoHistorico.unshift(registroTurno);
+            localStorage.setItem('easyTag_archivo', JSON.stringify(archivoHistorico));
+
+            // Resetear turno actual
+            totalAcumulado = 0;
+            historial = [];
+            guardarSesion();
+            actualizarPantalla();
+            
+            // Mostrar confirmación
+            alert("✅ Turno archivado correctamente.");
+        }
+    }
+
+    // 5. ACTUALIZAR UI
+    function actualizarPantalla() {
+        document.getElementById('displayTotal').innerText = '$' + totalAcumulado.toLocaleString('es-CL');
+        document.getElementById('contadorItems').innerText = historial.length + ' pórticos hoy';
+
+        const lista = document.getElementById('listaHistorial');
+        lista.innerHTML = '';
+
+        historial.forEach(item => {
+            lista.innerHTML += `
+                <li class="list-group-item d-flex justify-content-between align-items-center">
+                    <span><i class="bi bi-clock text-muted"></i> ${item.hora}</span>
+                    <span class="fw-bold text-dark">$${item.monto.toLocaleString('es-CL')}</span>
+                </li>
+            `;
+        });
+    }
+
+    // 6. LÓGICA DE ESTADÍSTICAS (Reportes)
+    function abrirReportes() {
+        // Calcular métricas
+        const ahora = new Date();
+        const inicioSemana = new Date(ahora);
+        inicioSemana.setDate(ahora.getDate() - 7); // Últimos 7 días
+        
+        let sumaSemana = 0;
+        let sumaMes = 0;
+        let sumaAnio = 0;
+
+        // Limpiar lista visual
+        const listaArchivos = document.getElementById('listaArchivos');
+        listaArchivos.innerHTML = '';
+
+        // Recorrer toda la base de datos
+        archivoHistorico.forEach((turno, index) => {
+            const fechaTurno = new Date(turno.fecha);
+            const monto = turno.total;
+
+            // Filtros de fecha
+            if (fechaTurno >= inicioSemana) sumaSemana += monto;
+            if (fechaTurno.getMonth() === ahora.getMonth() && fechaTurno.getFullYear() === ahora.getFullYear()) sumaMes += monto;
+            if (fechaTurno.getFullYear() === ahora.getFullYear()) sumaAnio += monto;
+
+            // Llenar lista (Solo los últimos 10)
+            if(index < 10) {
+                listaArchivos.innerHTML += `
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="fw-bold">${turno.fechaLegible}</div>
+                            <small class="text-muted">Cierre: ${turno.horaCierre}</small>
+                        </div>
+                        <span class="badge bg-primary rounded-pill" style="font-size:0.9rem">$${monto.toLocaleString('es-CL')}</span>
+                    </li>
+                `;
+            }
+        });
+
+        // Pintar valores
+        document.getElementById('statSemana').innerText = '$' + sumaSemana.toLocaleString('es-CL');
+        document.getElementById('statMes').innerText = '$' + sumaMes.toLocaleString('es-CL');
+        document.getElementById('statAnio').innerText = '$' + sumaAnio.toLocaleString('es-CL');
+
+        // Abrir Modal
+        const modal = new bootstrap.Modal(document.getElementById('modalReportes'));
+        modal.show();
+    }
+
+    function enviarWhatsApp() {
+        let mensaje = "🚗 *REPORTE TURNO ACTUAL* 🚗\n";
+        mensaje += `💰 *TOTAL: $${totalAcumulado.toLocaleString('es-CL')}*\n`;
+        mensaje += "------------------\n";
+        historial.forEach(item => {
+            mensaje += `⏰ ${item.hora} - $${item.monto}\n`;
+        });
+        window.open("https://wa.me/?text=" + encodeURIComponent(mensaje), '_blank');
+    }
+
+    function borrarTodoDefinitivo() {
+        if(confirm("⚠️ PELIGRO: Esto borrará TODOS tus registros históricos de todos los meses. ¿Estás seguro?")) {
+            if(confirm("¿De verdad? No se puede deshacer.")) {
+                localStorage.clear();
+                location.reload();
+            }
+        }
+    }
+</script>
+
+</body>
+</html>
